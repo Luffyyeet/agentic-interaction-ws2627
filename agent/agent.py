@@ -7,8 +7,10 @@ from agent.config import Config
 from agent.runlog import RunLog
 from agent.tools import (
     CALENDAR_TOOL,
+    CREATE_APPOINTMENT_TOOL,
     TRAIN_TOOL,
     WEATHER_TOOL,
+    create_appointment,
     get_calendar_day,
     get_home,
     get_train_connections,
@@ -16,7 +18,8 @@ from agent.tools import (
 )
 
 SYSTEM_PROMPT = (
-    "You are a day and travel planner. You can look up appointments, the weather and train connections. "
+    "You are a day and travel planner. You can look up appointments, the weather and train connections, "
+    "and you can create new appointments in the calendar. "
     "Always look these things up with the tools, never guess and never use your own knowledge for them. "
     "Call a tool once for every day, city and direction the question needs. "
     "Do all lookups first, also when you have to ask the user something. "
@@ -28,7 +31,9 @@ SYSTEM_PROMPT = (
     "For trains, name the train with its departure and arrival time. "
     "For weather, name the condition and the rain probability. "
     "If the question is about a trip, its weather part means the destination. "
-    "You can only look things up, you cannot book or change anything. "
+    "Take the date and time of a new appointment from the user's request. "
+    "Apart from creating appointments you cannot book or change anything, e.g. no train tickets "
+    "and no changes to existing appointments. "
     "When you have everything, answer without calling a tool. "
     "Answer briefly. "
 )
@@ -93,14 +98,28 @@ def trains(args: dict, config: Config) -> dict:
                                  args.get("to_city", ""), args.get("date", ""))
 
 
+def new_appointment(args: dict, config: Config) -> dict:
+    return create_appointment(args.get("date", ""), args.get("start", ""), args.get("end", ""),
+                              args.get("title", ""), args.get("location", ""))
+
+
 # All tools the agent offers: name -> (description for the model, function that runs it).
 # A new tool needs only one more entry here.
 TOOLS = {
     "get_calendar_day": (CALENDAR_TOOL, calendar),
     "get_weather": (WEATHER_TOOL, weather),
     "get_train_connections": (TRAIN_TOOL, trains),
+    "create_appointment": (CREATE_APPOINTMENT_TOOL, new_appointment),
 }
 TOOL_DESCRIPTIONS = [description for description, _ in TOOLS.values()]
+
+# The only place that says which tools change something that cannot be taken back.
+# The approval step looks at these tools only; all others always run without asking.
+IRREVERSIBLE_TOOLS = {"create_appointment"}
+
+
+def is_irreversible(name: str) -> bool:
+    return name in IRREVERSIBLE_TOOLS
 
 
 def parse_args(raw: str) -> tuple[dict, str | None]:
