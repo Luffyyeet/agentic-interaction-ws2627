@@ -1,7 +1,12 @@
+import json
 import re
 from datetime import datetime
+from pathlib import Path
 
 import httpx
+
+# Appointments created by the agent. var/ is in .gitignore, the mock data are never changed.
+NEW_APPOINTMENTS_FILE = Path(__file__).resolve().parent.parent / "var" / "calendar.jsonl"
 
 # The data service knows cities only by their short form, e.g. "muenchen"
 UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
@@ -175,6 +180,48 @@ def get_train_connections(data_base_url: str, from_city: str, to_city: str, date
     return result
 
 
+def clean_time(time: str) -> str | None:
+    """Return the time as HH:MM, or None if it is not a valid time."""
+    try:
+        return datetime.strptime(time, "%H:%M").strftime("%H:%M")
+    except (ValueError, TypeError):
+        return None
+
+
+def create_appointment(date: str, start: str, end: str, title: str, location: str = "") -> dict:
+    """Add one appointment as a JSON line to var/calendar.jsonl. Never raises: problems come back as a result."""
+    day = clean_date(date)
+    if day is None:
+        return invalid_date(date)
+    begin, finish = clean_time(start), clean_time(end)
+    if begin is None or finish is None:
+        return {"ok": False, "error": f"Invalid time '{start if begin is None else end}'. Use the format HH:MM."}
+    # "HH:MM" strings compare like times, so this catches an end before the start
+    if finish <= begin:
+        return {"ok": False, "error": f"The end {finish} must be after the start {begin}."}
+    if not isinstance(title, str) or not title.strip():
+        return {"ok": False, "error": "The appointment needs a title."}
+
+    # Same fields as the appointments in the mock data
+    appointment = {
+        "id": f"local-{datetime.now().strftime('%Y%m%d%H%M%S%f')}",
+        "date": day,
+        "start": begin,
+        "end": finish,
+        "all_day": False,
+        "title": title.strip(),
+        "location": location.strip() if isinstance(location, str) else "",
+    }
+    try:
+        NEW_APPOINTMENTS_FILE.parent.mkdir(exist_ok=True)
+        # "a" = append: one line per appointment, earlier ones stay
+        with NEW_APPOINTMENTS_FILE.open("a", encoding="utf-8") as file:
+            file.write(json.dumps(appointment, ensure_ascii=False) + "\n")
+    except OSError as error:
+        return {"ok": False, "error": f"The appointment could not be saved: {error}"}
+    return {"ok": True, "created": appointment}
+
+
 # Descriptions of the tools in the format the Chat Completions API expects.
 # This is all the model knows about a tool, so it decides from this text when and how to call it.
 CALENDAR_TOOL = {
@@ -254,6 +301,35 @@ TRAIN_TOOL = {
                 },
             },
             "required": ["from_city", "to_city", "date"],
+        },
+    },
+}
+
+CREATE_APPOINTMENT_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "create_appointment",
+        "description": (
+            "Creates a new appointment in the user's calendar with date, start and end time, title and location. "
+            "Use it when the user asks to add, schedule, block or reserve time on a date. "
+            "Times are given in 24-hour format, e.g. 17:00."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "description": "The day of the appointment, in the format YYYY-MM-DD, e.g. 2026-10-29.",
+                },
+                "start": {"type": "string", "description": "Start time in the format HH:MM, e.g. 17:00."},
+                "end": {"type": "string", "description": "End time in the format HH:MM, e.g. 18:00."},
+                "title": {"type": "string", "description": "Short title of the appointment, e.g. Buffer."},
+                "location": {
+                    "type": "string",
+                    "description": "Where it takes place, e.g. online. Leave it out if the user names no place.",
+                },
+            },
+            "required": ["date", "start", "end", "title"],
         },
     },
 }

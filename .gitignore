@@ -13,3 +13,6 @@ __pycache__/
 
 # Editor settings
 .vscode/
+
+# Appointments created by the agent (UE05)
+var/
