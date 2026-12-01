@@ -25,6 +25,7 @@ class Config:
     data_base_url: str
     max_steps: int
     condition: str
+    auto_approve: bool
 
 
 def load_config() -> Config:
@@ -55,4 +56,6 @@ def load_config() -> Config:
         data_base_url=os.environ["DATA_BASE_URL"].rstrip("/"),
         max_steps=int(max_steps),
         condition=condition,
+        # Only "1" approves without asking; any other value keeps the question
+        auto_approve=os.environ.get("AUTO_APPROVE") == "1",
     )
