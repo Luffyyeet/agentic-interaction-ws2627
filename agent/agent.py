@@ -1,4 +1,5 @@
 import json
+import sys
 import time
 
 from openai import BadRequestError, OpenAI, OpenAIError
@@ -77,15 +78,46 @@ def elapsed_ms(start: float) -> int:
     return round((time.perf_counter() - start) * 1000)
 
 
+def show(text: str) -> None:
+    """Plan, question and report go to standard error, so that standard output holds only the answer."""
+    print(text, file=sys.stderr, flush=True)
+
+
+def describe_call(name: str, args: dict) -> str:
+    text = f"{name}({json.dumps(args, ensure_ascii=False)})"
+    return text + "  [irreversible]" if is_irreversible(name) else text
+
+
+def describe_done(done: list) -> list[str]:
+    """One line per executed tool call with its outcome. Written by the code, not by the model."""
+    lines = []
+    for name, args, result in done:
+        status = "ok" if result["ok"] else f"failed ({result['error']})"
+        lines.append(f"  {describe_call(name, args)}: {status}")
+    return lines
+
+
 def make_report(done: list) -> str:
     """List the tool calls of the run. Written by the code, so it works even when the model does not."""
     if not done:
         return "No tool was called before the stop."
-    lines = ["Tool calls before the stop:"]
-    for name, args, result in done:
-        status = "ok" if result["ok"] else f"failed ({result['error']})"
-        lines.append(f"  {name}({json.dumps(args, ensure_ascii=False)}): {status}")
+    return "\n".join(["Tool calls before the stop:"] + describe_done(done))
+
+
+def make_plan(calls: list, step: int) -> str:
+    """preview: what the agent is about to do in this step, shown before anything runs."""
+    lines = [f"Plan for step {step}:"]
+    for number, (_, name, args, _) in enumerate(calls, start=1):
+        lines.append(f"  {number}. {describe_call(name, args)}")
     return "\n".join(lines)
+
+
+def make_final_report(done: list) -> str:
+    """direct: what the agent did, shown after the run. Built from the real tool results,
+    so it stays true even if the model's answer claims something else."""
+    if not done:
+        return "Report: no tool was called."
+    return "\n".join(["Report: the agent did the following:"] + describe_done(done))
 
 
 def calendar(args: dict, config: Config) -> dict:
@@ -196,13 +228,21 @@ def answer(question: str, config: Config, log: RunLog) -> str:
                                    f"The model gave an empty answer in step {step} (finish_reason: {finish_reason}).",
                                    step, make_report(done))
             log.write("final", duration_ms=model_ms, step=step, answer=text)
+            if config.condition == "direct":
+                show(make_final_report(done))
             return text
+
+        # Read all requested calls first, so that preview can show the whole plan of this step
+        calls = []
+        for call in reply.tool_calls:
+            args, problem = parse_args(call.function.arguments)
+            calls.append((call, call.function.name, args, problem))
+        if config.condition == "preview":
+            show(make_plan(calls, step))
 
         # Keep the model's tool request in the conversation, then add one result per call
         messages.append(reply)
-        for call in reply.tool_calls:
-            name = call.function.name
-            args, problem = parse_args(call.function.arguments)
+        for call, name, args, problem in calls:
             if problem:
                 # Log the raw text too, so the log shows what the model actually sent
                 log.write("tool_call", tool=name, args=args, duration_ms=model_ms, step=step,

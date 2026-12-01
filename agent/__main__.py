@@ -8,6 +8,8 @@ from agent.runlog import RunLog
 def main() -> int:
     # Windows defaults to an old encoding that cannot print every character the model may use
     sys.stdout.reconfigure(encoding="utf-8")
+    # Plan, question and report go to standard error and contain city names like "München"
+    sys.stderr.reconfigure(encoding="utf-8")
 
     # Created first, so that even a run that fails early leaves a log
     log = RunLog()

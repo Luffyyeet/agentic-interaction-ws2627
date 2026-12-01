@@ -16,3 +16,6 @@ __pycache__/
 
 # Appointments created by the agent (UE05)
 var/
+
+# Personal list of test commands
+prompts.md
