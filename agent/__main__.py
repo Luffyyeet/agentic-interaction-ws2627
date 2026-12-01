@@ -1,3 +1,4 @@
+import os
 import sys
 
 from agent.agent import AgentStopped, answer
@@ -23,9 +24,12 @@ def main() -> int:
         config = load_config()
     except RuntimeError as error:
         print(error, file=sys.stderr)
+        # Log the value as it was given, so a run stopped by a wrong CONDITION shows which one it was
+        log.condition = os.environ.get("CONDITION")
         log.write("error", ok=False, error=str(error))
         return 1
     log.model = config.model
+    log.condition = config.condition
 
     question = sys.argv[1]
     try:

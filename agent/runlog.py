@@ -13,6 +13,7 @@ class RunLog:
     def __init__(self) -> None:
         self.run_id = uuid.uuid4().hex
         self.model = None  # known only after the config is loaded
+        self.condition = None  # "preview" or "direct", also known only after the config is loaded
         LOG_DIR.mkdir(exist_ok=True)
         started = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.path = LOG_DIR / f"{started}_{self.run_id[:8]}.jsonl"
@@ -27,6 +28,7 @@ class RunLog:
             "args": args,
             "ok": ok,
             "model": self.model,
+            "condition": self.condition,
             "duration_ms": duration_ms,
             **extra,
         }

@@ -120,19 +120,28 @@ DENIED_RESULT = {
     "ok": False,
     "denied": True,
     "error": "The user did not approve this action, so it was NOT executed. "
+             "Say in your answer that it was not done. "
              "Do not repeat it unless the user asks for it again.",
 }
 
 
-def ask_approval(name: str, args: dict, config: Config) -> bool:
+def ask_approval(name: str, args: dict, config: Config, log: RunLog, step: int) -> bool:
     """preview: ask the user before one irreversible action. Returns True only for a clear yes."""
+    log.write("approval_request", tool=name, args=args, step=step)
+    start = time.perf_counter()
     if config.auto_approve:
         show(f"Auto-approved (AUTO_APPROVE=1): {describe_call(name, args)}")
+        log.write("approval_granted", tool=name, args=args, step=step, auto=True)
         return True
     # The question goes to standard error like the plan; input() would print it to standard output
     show(f"Execute {describe_call(name, args)}? [y/N] ")
     line = sys.stdin.readline()  # "" when there is no input at all (end of input)
-    return line.strip().lower() in YES_ANSWERS
+    approved = line.strip().lower() in YES_ANSWERS
+    # duration_ms: how long the user took to decide. user_answer: what they typed, None for no input at all
+    log.write("approval_granted" if approved else "approval_denied", ok=approved, tool=name, args=args,
+              duration_ms=elapsed_ms(start), step=step, auto=False,
+              user_answer=line.strip() if line else None)
+    return approved
 
 
 def make_final_report(done: list) -> str:
@@ -278,7 +287,7 @@ def answer(question: str, config: Config, log: RunLog) -> str:
                 # Do not run the tool on broken arguments; the model gets the error and can retry
                 result = {"ok": False, "error": problem}
             elif (config.condition == "preview" and is_irreversible(name)
-                  and not ask_approval(name, args, config)):
+                  and not ask_approval(name, args, config, log, step)):
                 # Not approved: the model gets this as the tool result and plans on without the action
                 result = DENIED_RESULT
             else:
