@@ -5,6 +5,9 @@ from agent.agent import AgentStopped, answer
 from agent.config import load_config
 from agent.context import load_context
 from agent.runlog import RunLog
+from agent.trigger import decide, log_decision, make_task
+
+USAGE = 'Usage: python -m agent "<your question>"   or   python -m agent --trigger'
 
 
 def main() -> int:
@@ -13,12 +16,25 @@ def main() -> int:
     # Plan, question and report go to standard error and contain city names like "München"
     sys.stderr.reconfigure(encoding="utf-8")
 
-    # Created first, so that even a run that fails early leaves a log
-    log = RunLog(origin="user")
+    args = sys.argv[1:]
+    # --trigger: no question; the code decides from the context whether there is anything to do
+    triggered = bool(args) and args[0] == "--trigger"
 
-    if len(sys.argv) < 2:
-        print('Usage: python -m agent "<your question>"', file=sys.stderr)
-        log.write("error", ok=False, error="No question given.")
+    # Created first, so that even a run that fails early leaves a log
+    log = RunLog(origin="trigger" if triggered else "user")
+
+    if not args:
+        problem = "No question given."
+    elif triggered and len(args) > 1:
+        problem = "--trigger takes no question."
+    elif args[0].startswith("--") and not triggered:
+        # Otherwise a mistyped option like --triger would be sent to the model as a question
+        problem = f"Unknown option '{args[0]}'."
+    else:
+        problem = None
+    if problem:
+        print(f"{problem}\n{USAGE}", file=sys.stderr)
+        log.write("error", ok=False, error=problem)
         return 1
 
     try:
@@ -32,11 +48,23 @@ def main() -> int:
     log.model = config.model
     log.condition = config.condition
 
-    question = sys.argv[1]
     try:
         # Read on every run, never cached. If it cannot be read, home stays unknown and the agent asks.
         context = load_context(config)
-        print(answer(question, config, log, context.home))
+        if triggered:
+            # The rule is code: within quiet hours or without a signal the model is never asked
+            decision = decide(context)
+            log_decision(log, decision, context)
+            if not decision.act:
+                # The reason is the result of this run, so it goes to standard output like an answer
+                print(decision.message)
+                return 1 if decision.failed else 0
+            print(decision.message, file=sys.stderr)
+            task = make_task(decision.signal, context)
+        else:
+            task = args[0]
+        # From here on both entry points are the same: CONDITION decides whether to ask or execute
+        print(answer(task, config, log, context.home))
     except AgentStopped as stop:
         # Ended without an answer: say why and what was done, then exit as an error
         print(stop, file=sys.stderr)

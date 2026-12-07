@@ -221,7 +221,8 @@ def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:
         {"role": "system", "content": make_system_prompt(home)},
         {"role": "user", "content": question},
     ]
-    log.write("user_task", task=question, home=home)
+    # "trigger_task": the task was built by the code from a signal, not written by the user
+    log.write("trigger_task" if log.origin == "trigger" else "user_task", task=question, home=home)
     done = []  # (tool, args, result) of every tool call, for the report if the run stops
 
     # Every step is one model call. The model always gets the tools and decides itself

@@ -71,6 +71,40 @@ def decide(context: Context) -> Decision:
                     signal=signals[0], skipped_signals=len(signals) - 1)
 
 
+# Extra rules for known kinds of signals. A signal of another kind still gets the general task.
+SIGNAL_HINTS = {
+    "travel_time": (
+        "The signal is about missing travel time between two appointments. Look up both appointments in the "
+        "calendar and the train connections from the place of the earlier one to the place of the later one. "
+        "A train fits only if it departs after the earlier appointment ends, after the current time, and "
+        "arrives before the later appointment starts. Check every connection against these conditions one by one. "
+        "If one fits, create one appointment for the travel time from its departure to its arrival, "
+        "with the train in the title. If none fits, list every connection in the answer with its departure "
+        "and arrival and the condition it misses. "
+    ),
+}
+
+
+def make_task(signal: dict, context: Context) -> str:
+    """Turn the signal into a task for the model. Written by the code, so the model gets the same task every time."""
+    date = context.now.strftime("%Y-%m-%d")
+    time = context.now.strftime("%H:%M")
+    return (
+        f"Nobody asked you this; a signal in the user's context started this run. It is {date}, {time}. "
+        f"Signal ({signal.get('type', 'unknown')}): {signal['note']} "
+        "Work on this signal once. Look up everything it needs with the tools. "
+        + SIGNAL_HINTS.get(signal.get("type"), "")
+        + "This task counts as the user's request to create the one appointment that solves the signal, "
+        "but only if the tool results show that it is feasible. Never move or change existing appointments. "
+        "If there is no feasible solution, create nothing and say clearly that there is no feasible solution "
+        "and why, with the times from the tool results. "
+        # Otherwise the answer switches between the language of this task and that of the signal,
+        # since the language rule of the system prompt follows the language of the task
+        "Language: the signal text counts as the question here. Answer in the language of the signal text, "
+        "even though this task is written in English."
+    )
+
+
 def log_decision(log: RunLog, decision: Decision, context: Context) -> None:
     """One line with the decision and everything it was based on, so a triggered run can be traced in the log."""
     log.write(
