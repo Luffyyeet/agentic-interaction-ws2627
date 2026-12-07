@@ -10,8 +10,11 @@ LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
 class RunLog:
     """Writes one JSONL file per run: one JSON object per line, one line per step."""
 
-    def __init__(self) -> None:
+    def __init__(self, origin: str) -> None:
         self.run_id = uuid.uuid4().hex
+        # "user": started with a question; "trigger": started with --trigger, without a question.
+        # Known from the call itself, so it is on every line, even of a run that fails early.
+        self.origin = origin
         self.model = None  # known only after the config is loaded
         self.condition = None  # "preview" or "direct", also known only after the config is loaded
         LOG_DIR.mkdir(exist_ok=True)
@@ -24,6 +27,7 @@ class RunLog:
             "ts": datetime.now(timezone.utc).isoformat(),
             "run_id": self.run_id,
             "event": event,
+            "origin": self.origin,
             "tool": tool,
             "args": args,
             "ok": ok,

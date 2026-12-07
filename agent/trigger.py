@@ -2,6 +2,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from agent.context import Context
+from agent.runlog import RunLog
+
+# Not acting for these reasons is a failure (exit 1); for all others it is the right outcome (exit 0)
+FAILURE_REASONS = {"context_unavailable", "time_unknown", "quiet_hours_unknown"}
 
 
 @dataclass
@@ -12,6 +16,11 @@ class Decision:
     message: str               # why, for the user
     signal: dict | None = None # the signal to work on, only when act is True
     skipped_signals: int = 0   # further usable signals that this run leaves alone
+
+    @property
+    def failed(self) -> bool:
+        """True if the run did nothing because the context was not usable, not because the moment was wrong."""
+        return self.reason in FAILURE_REASONS
 
 
 def in_quiet_hours(now: datetime, start: str, end: str) -> bool:
@@ -60,3 +69,18 @@ def decide(context: Context) -> Decision:
     # One run handles one signal ("acts once"); the others are left for a later run
     return Decision(True, "signal", f"Signal found at {now}: {signals[0]['note']}",
                     signal=signals[0], skipped_signals=len(signals) - 1)
+
+
+def log_decision(log: RunLog, decision: Decision, context: Context) -> None:
+    """One line with the decision and everything it was based on, so a triggered run can be traced in the log."""
+    log.write(
+        "trigger_signal" if decision.act else "trigger_skipped",
+        ok=not decision.failed,
+        reason=decision.reason,
+        message=decision.message,
+        signal=decision.signal,
+        skipped_signals=decision.skipped_signals,
+        now=context.now.strftime("%Y-%m-%dT%H:%M") if context.now else None,
+        now_source=context.now_source,  # "NOW" or "context"
+        quiet_hours=list(context.quiet_hours) if context.quiet_hours else None,
+    )

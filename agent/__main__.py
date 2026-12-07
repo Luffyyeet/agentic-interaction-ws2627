@@ -14,7 +14,7 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
 
     # Created first, so that even a run that fails early leaves a log
-    log = RunLog()
+    log = RunLog(origin="user")
 
     if len(sys.argv) < 2:
         print('Usage: python -m agent "<your question>"', file=sys.stderr)
