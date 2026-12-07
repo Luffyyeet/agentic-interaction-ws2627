@@ -3,6 +3,7 @@ import sys
 
 from agent.agent import AgentStopped, answer
 from agent.config import load_config
+from agent.context import load_context
 from agent.runlog import RunLog
 
 
@@ -33,7 +34,9 @@ def main() -> int:
 
     question = sys.argv[1]
     try:
-        print(answer(question, config, log))
+        # Read on every run, never cached. If it cannot be read, home stays unknown and the agent asks.
+        context = load_context(config)
+        print(answer(question, config, log, context.home))
     except AgentStopped as stop:
         # Ended without an answer: say why and what was done, then exit as an error
         print(stop, file=sys.stderr)

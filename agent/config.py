@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -16,6 +17,17 @@ DEFAULT_MAX_STEPS = 30
 # "direct" executes and reports afterwards. There is no default: the agent must not run without one.
 CONDITIONS = ("preview", "direct")
 
+# Format of "now" in context.json and of the optional NOW variable, e.g. 2026-10-29T23:10
+NOW_FORMAT = "%Y-%m-%dT%H:%M"
+
+
+def parse_now(text: str) -> datetime | None:
+    """Return the time as a datetime, or None if it is not in the format of NOW_FORMAT."""
+    try:
+        return datetime.strptime(text, NOW_FORMAT)
+    except (ValueError, TypeError):
+        return None
+
 
 @dataclass
 class Config:
@@ -26,6 +38,7 @@ class Config:
     max_steps: int
     condition: str
     auto_approve: bool
+    now: datetime | None  # from NOW, replaces "now" from context.json; None if NOW is not set
 
 
 def load_config() -> Config:
@@ -49,6 +62,13 @@ def load_config() -> Config:
         shown = f"'{condition}'" if condition else "missing"
         raise RuntimeError(f"CONDITION must be 'preview' or 'direct' (is {shown}).")
 
+    # Optional. A wrong value stops the run: silently using the time from the context instead
+    # would make a test inside quiet hours run outside them without anyone noticing.
+    now_text = os.environ.get("NOW", "")
+    now = parse_now(now_text) if now_text else None
+    if now_text and now is None:
+        raise RuntimeError(f"NOW must have the format YYYY-MM-DDTHH:MM, e.g. 2026-10-29T23:10 (is '{now_text}').")
+
     return Config(
         base_url=os.environ["OPENAI_BASE_URL"],
         model=os.environ["MODEL"],
@@ -58,4 +78,5 @@ def load_config() -> Config:
         condition=condition,
         # Only "1" approves without asking; any other value keeps the question
         auto_approve=os.environ.get("AUTO_APPROVE") == "1",
+        now=now,
     )

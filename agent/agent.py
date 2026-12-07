@@ -13,7 +13,6 @@ from agent.tools import (
     WEATHER_TOOL,
     create_appointment,
     get_calendar_day,
-    get_home,
     get_train_connections,
     get_weather,
 )
@@ -212,12 +211,12 @@ def run_tool(name: str, args: dict, config: Config) -> dict:
         return {"ok": False, "error": f"Tool '{name}' failed: {error!r}"}
 
 
-def answer(question: str, config: Config, log: RunLog) -> str:
+def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:
+    """home: the user's home city from context.json, or None if it is unknown."""
     # max_retries: on a rate limit (HTTP 429) the library waits as long as the server asks and tries again.
     # timeout: give up on a single request after 120 s instead of the library's default of 10 minutes.
     client = OpenAI(base_url=config.base_url, api_key=config.api_key, max_retries=5, timeout=120)
 
-    home = get_home(config.data_base_url)
     messages = [
         {"role": "system", "content": make_system_prompt(home)},
         {"role": "user", "content": question},
