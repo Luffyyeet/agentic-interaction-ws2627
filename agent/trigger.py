@@ -50,7 +50,9 @@ def decide(context: Context) -> Decision:
     the agent stays silent even if there is a signal.
     """
     if context.error:
-        return Decision(False, "context_unavailable", f"Nothing to do: the context could not be read ({context.error}).")
+        # rstrip: the error ends with a full stop itself, which would give "(...).)."
+        return Decision(False, "context_unavailable",
+                        f"Nothing to do: the context could not be read ({context.error.rstrip('.')}).")
     if context.now is None:
         return Decision(False, "time_unknown", "Nothing to do: the context has no valid current time (now).")
     if context.quiet_hours is None:
@@ -94,10 +96,11 @@ def make_task(signal: dict, context: Context) -> str:
         f"Signal ({signal.get('type', 'unknown')}): {signal['note']} "
         "Work on this signal once. Look up everything it needs with the tools. "
         + SIGNAL_HINTS.get(signal.get("type"), "")
-        + "This task counts as the user's request to create the one appointment that solves the signal, "
-        "but only if the tool results show that it is feasible. Never move or change existing appointments. "
-        "If there is no feasible solution, create nothing and say clearly that there is no feasible solution "
-        "and why, with the times from the tool results. "
+        + "If the signal needs an appointment, this task counts as the user's request to create that one "
+        "appointment, but only if the tool results show that it is feasible. Never move or change existing "
+        "appointments. If there is no feasible solution, create nothing and say clearly that there is no "
+        "feasible solution and why, with the times from the tool results. "
+        "If the signal needs no appointment, create nothing and only tell the user what matters about it. "
         # Otherwise the answer switches between the language of this task and that of the signal,
         # since the language rule of the system prompt follows the language of the task
         "Language: the signal text counts as the question here. Answer in the language of the signal text, "

@@ -38,8 +38,8 @@ Optional:
 
 - `MAX_STEPS` sets the maximum number of model calls per run (default `30`).
 - `AUTO_APPROVE=1` approves irreversible actions in `preview` without asking. Any other value keeps the question.
-- `NOW` replaces the current time from `context.json`, in the same format, e.g. `2026-10-29T23:10`
-  (see [Context trigger](#context-trigger---trigger)). Any other format stops the agent with an error message and exit code 1.
+- `NOW` replaces the current time from `context.json`, in the same format, e.g. `2026-10-29T23:10`. Only `--trigger`
+  uses the time (see [Context trigger](#context-trigger---trigger)); a question is not affected. Any other format stops the agent with an error message and exit code 1.
 
 ## Run
 
@@ -209,7 +209,9 @@ loop works on it. For `travel_time` signals the task says when a train fits: it 
 and after the current time, and arrives before the later one starts. If one fits, the agent creates one appointment for the
 travel time. If none fits, it creates nothing and lists every connection with the condition it misses. With the mock data
 no train fits (the last one leaves Ulm at 09:12, during the standup), so the agent reports that there is no feasible
-solution. The answer is in the language of the signal text.
+solution. A signal of another kind gets the general part of the task only: the agent looks up what it needs and
+creates an appointment only if the signal needs one; otherwise it just tells the user what matters. The answer is in the
+language of the signal text.
 
 `CONDITION` works as for a question: `preview` shows the plan and asks before creating the appointment, `direct` creates it
 and reports afterwards. The trigger itself never decides whether to ask.

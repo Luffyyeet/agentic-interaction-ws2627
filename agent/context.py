@@ -33,9 +33,10 @@ def load_context(config: Config) -> Context:
     data = reply.get("data")
     if not reply["ok"]:
         context.error = reply["error"]
+    elif data is None:
+        context.error = "Context service has no context.json."  # 404: the file does not exist
     elif not isinstance(data, dict):
-        # None means 404: the file does not exist
-        context.error = "Context service has no context.json." if data is None else "Context service sent data in an unexpected format."
+        context.error = "Context service sent data in an unexpected format."
     else:
         context.now = parse_now(data.get("now"))
         context.now_source = "context" if context.now else None
