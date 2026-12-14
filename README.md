@@ -65,8 +65,9 @@ python -m agent "What is on 29 Oct 2026 and on 30 Oct 2026?"
 python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
-The answer is printed to standard output, and the exit code is 0. Plan, approval question and report go to standard error.
-Errors go to standard error with exit code 1.
+**Only the result goes to standard output:** the answer, or with `--trigger` the reason for doing nothing.
+Everything else goes to standard error: plan, approval question, report and errors. So `python -m agent "…" > answer.txt`
+writes only the answer to the file. A run that ends with an answer has exit code 0, an error has exit code 1.
 
 Without a question, `python -m agent --trigger` decides by itself whether there is anything to do: see [Context trigger](#context-trigger---trigger).
 
@@ -86,7 +87,6 @@ and calendar lookups still read only from there. The agent cannot book anything 
 or delete existing appointments.
 
 - **Times** have the format `HH:MM` (`9:00` becomes `09:00`). The end must be after the start, and the title must not be empty.
-
 - **Dates** have the format `YYYY-MM-DD`. Missing zeros are added (`2026-11-2` becomes `2026-11-02`), other formats are rejected.
 - **Cities** can be written as names. They are turned into the short form of the data service (`München`, `Muenchen` and `Munich` become `muenchen`). Anything but letters, spaces and hyphens is rejected.
 - **No data:** HTTP 404 means that no data exists. It is returned as "no data available", not as an error. It does not mean that the day is free, that it stays dry or that no train runs, and no other day, city or route is used instead.
@@ -284,3 +284,7 @@ agent/
 var/
   calendar.jsonl  appointments created by the agent (not committed)
 ```
+
+A new tool needs one file in `agent/tools/` (the function, `DESCRIPTION` and `run()`) and one entry in `TOOLS` in
+`agent/tools/__init__.py`. In the code, `print(` writes only the result to standard output; everything else goes
+through `show()` in `agent/output.py`.
