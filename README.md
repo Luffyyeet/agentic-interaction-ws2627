@@ -267,7 +267,8 @@ events as for a question. A typical triggered run in `preview`:
 agent/
   __main__.py   entry point: a question or --trigger, prints the answer or the reason, decides the exit code
   agent.py      agent loop: model → tools → model … until an answer or the step limit;
-                irreversible tools, plan, approval and report
+                plan, approval and report
+  prompts.py    system prompt, rules for questions without a place, language rule
   tools/        one file per tool: the function, its description for the model and run()
     __init__.py      all tools (TOOLS), IRREVERSIBLE_TOOLS, run_tool
     common.py        checks of dates, cities and times, fetching from the data service
