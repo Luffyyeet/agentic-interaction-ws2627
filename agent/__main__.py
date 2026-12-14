@@ -1,7 +1,7 @@
 import os
 import sys
 
-from agent.agent import AgentStopped, answer
+from agent.loop import AgentStopped, answer
 from agent.config import load_config
 from agent.context import load_context
 from agent.output import show

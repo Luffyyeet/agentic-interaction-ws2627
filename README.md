@@ -266,7 +266,7 @@ events as for a question. A typical triggered run in `preview`:
 ```
 agent/
   __main__.py   entry point: a question or --trigger, prints the answer or the reason, decides the exit code
-  agent.py      agent loop: model → tools → model … until an answer or the step limit
+  loop.py       agent loop: model → tools → model … until an answer or the step limit
   prompts.py    system prompt, rules for questions without a place, language rule
   approval.py   preview: the approval question before an irreversible action
   output.py     everything on standard error: plan, approval question, report, errors
