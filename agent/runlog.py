@@ -1,10 +1,16 @@
 import json
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 # logs/ in the repository root, next to the agent/ folder
 LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+
+
+def elapsed_ms(start: float) -> int:
+    """Milliseconds since start (a value of time.perf_counter()), for the log field duration_ms."""
+    return round((time.perf_counter() - start) * 1000)
 
 
 class RunLog:

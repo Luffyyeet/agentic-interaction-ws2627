@@ -4,6 +4,7 @@ import sys
 from agent.agent import AgentStopped, answer
 from agent.config import load_config
 from agent.context import load_context
+from agent.output import show
 from agent.runlog import RunLog
 from agent.trigger import decide, log_decision, make_task
 
@@ -33,14 +34,14 @@ def main() -> int:
     else:
         problem = None
     if problem:
-        print(f"{problem}\n{USAGE}", file=sys.stderr)
+        show(f"{problem}\n{USAGE}")
         log.write("error", ok=False, error=problem)
         return 1
 
     try:
         config = load_config()
     except RuntimeError as error:
-        print(error, file=sys.stderr)
+        show(str(error))
         # Log the value as it was given, so a run stopped by a wrong CONDITION shows which one it was
         log.condition = os.environ.get("CONDITION")
         log.write("error", ok=False, error=str(error))
@@ -59,7 +60,7 @@ def main() -> int:
                 # The reason is the result of this run, so it goes to standard output like an answer
                 print(decision.message)
                 return 1 if decision.failed else 0
-            print(decision.message, file=sys.stderr)
+            show(decision.message)
             task = make_task(decision.signal, context)
         else:
             task = args[0]
@@ -67,18 +68,18 @@ def main() -> int:
         print(answer(task, config, log, context.home))
     except AgentStopped as stop:
         # Ended without an answer: say why and what was done, then exit as an error
-        print(stop, file=sys.stderr)
-        print(stop.report, file=sys.stderr)
+        show(str(stop))
+        show(stop.report)
         log.write("error", ok=False, error=str(stop), reason=stop.reason, step=stop.step)
         return 1
     except KeyboardInterrupt:
         # The person stopped the run with Ctrl+C
-        print("Stopped by the user.", file=sys.stderr)
+        show("Stopped by the user.")
         log.write("error", ok=False, error="Stopped by the user.", reason="interrupted")
         return 1
     except Exception as error:
         # Last safety net: whatever else goes wrong, the run still ends visibly in the log
-        print(f"Unexpected error: {error}", file=sys.stderr)
+        show(f"Unexpected error: {error}")
         log.write("error", ok=False, error=f"Unexpected error: {error!r}", reason="unexpected")
         return 1
     return 0

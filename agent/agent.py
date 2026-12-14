@@ -1,12 +1,13 @@
 import json
-import sys
 import time
 
 from openai import BadRequestError, OpenAI, OpenAIError
 
+from agent.approval import DENIED_RESULT, ask_approval
 from agent.config import Config
+from agent.output import make_final_report, make_plan, make_report, show
 from agent.prompts import make_system_prompt
-from agent.runlog import RunLog
+from agent.runlog import RunLog, elapsed_ms
 from agent.tools import TOOL_DESCRIPTIONS, is_irreversible, run_tool
 
 
@@ -18,84 +19,6 @@ class AgentStopped(Exception):
         self.reason = reason  # short code for the log, e.g. "step_limit"
         self.step = step      # the step in which the run stopped
         self.report = report  # what was done before the stop, for the user
-
-
-def elapsed_ms(start: float) -> int:
-    return round((time.perf_counter() - start) * 1000)
-
-
-def show(text: str) -> None:
-    """Plan, question and report go to standard error, so that standard output holds only the answer."""
-    print(text, file=sys.stderr, flush=True)
-
-
-def describe_call(name: str, args: dict) -> str:
-    text = f"{name}({json.dumps(args, ensure_ascii=False)})"
-    return text + "  [irreversible]" if is_irreversible(name) else text
-
-
-def describe_done(done: list) -> list[str]:
-    """One line per executed tool call with its outcome. Written by the code, not by the model."""
-    lines = []
-    for name, args, result in done:
-        status = "ok" if result["ok"] else f"failed ({result['error']})"
-        lines.append(f"  {describe_call(name, args)}: {status}")
-    return lines
-
-
-def make_report(done: list) -> str:
-    """List the tool calls of the run. Written by the code, so it works even when the model does not."""
-    if not done:
-        return "No tool was called before the stop."
-    return "\n".join(["Tool calls before the stop:"] + describe_done(done))
-
-
-def make_plan(calls: list, step: int) -> str:
-    """preview: what the agent is about to do in this step, shown before anything runs."""
-    lines = [f"Plan for step {step}:"]
-    for number, (_, name, args, _) in enumerate(calls, start=1):
-        lines.append(f"  {number}. {describe_call(name, args)}")
-    return "\n".join(lines)
-
-
-# Answers that count as "yes". Everything else, also an empty line or no input at all, is a "no".
-YES_ANSWERS = {"y", "yes", "j", "ja"}
-
-# What the model gets instead of the tool result when the user says no
-DENIED_RESULT = {
-    "ok": False,
-    "denied": True,
-    "error": "The user did not approve this action, so it was NOT executed. "
-             "Say in your answer that it was not done. "
-             "Do not repeat it unless the user asks for it again.",
-}
-
-
-def ask_approval(name: str, args: dict, config: Config, log: RunLog, step: int) -> bool:
-    """preview: ask the user before one irreversible action. Returns True only for a clear yes."""
-    log.write("approval_request", tool=name, args=args, step=step)
-    start = time.perf_counter()
-    if config.auto_approve:
-        show(f"Auto-approved (AUTO_APPROVE=1): {describe_call(name, args)}")
-        log.write("approval_granted", tool=name, args=args, step=step, auto=True)
-        return True
-    # The question goes to standard error like the plan; input() would print it to standard output
-    show(f"Execute {describe_call(name, args)}? [y/N] ")
-    line = sys.stdin.readline()  # "" when there is no input at all (end of input)
-    approved = line.strip().lower() in YES_ANSWERS
-    # duration_ms: how long the user took to decide. user_answer: what they typed, None for no input at all
-    log.write("approval_granted" if approved else "approval_denied", ok=approved, tool=name, args=args,
-              duration_ms=elapsed_ms(start), step=step, auto=False,
-              user_answer=line.strip() if line else None)
-    return approved
-
-
-def make_final_report(done: list) -> str:
-    """direct: what the agent did, shown after the run. Built from the real tool results,
-    so it stays true even if the model's answer claims something else."""
-    if not done:
-        return "Report: no tool was called."
-    return "\n".join(["Report: the agent did the following:"] + describe_done(done))
 
 
 def parse_args(raw: str) -> tuple[dict, str | None]:

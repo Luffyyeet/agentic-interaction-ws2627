@@ -266,9 +266,10 @@ events as for a question. A typical triggered run in `preview`:
 ```
 agent/
   __main__.py   entry point: a question or --trigger, prints the answer or the reason, decides the exit code
-  agent.py      agent loop: model → tools → model … until an answer or the step limit;
-                plan, approval and report
+  agent.py      agent loop: model → tools → model … until an answer or the step limit
   prompts.py    system prompt, rules for questions without a place, language rule
+  approval.py   preview: the approval question before an irreversible action
+  output.py     everything on standard error: plan, approval question, report, errors
   tools/        one file per tool: the function, its description for the model and run()
     __init__.py      all tools (TOOLS), IRREVERSIBLE_TOOLS, run_tool
     common.py        checks of dates, cities and times, fetching from the data service
@@ -279,7 +280,7 @@ agent/
   context.py    reads context.json: current time (NOW wins), quiet hours, home city, signals
   trigger.py    the trigger rule (quiet hours, signals), the task built from a signal, the decision in the log
   config.py     loads .env, environment variables take precedence, MAX_STEPS, CONDITION, AUTO_APPROVE, NOW
-  runlog.py     JSONL run log
+  runlog.py     JSONL run log, duration_ms
 var/
   calendar.jsonl  appointments created by the agent (not committed)
 ```
