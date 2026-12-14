@@ -6,16 +6,7 @@ from openai import BadRequestError, OpenAI, OpenAIError
 
 from agent.config import Config
 from agent.runlog import RunLog
-from agent.tools import (
-    CALENDAR_TOOL,
-    CREATE_APPOINTMENT_TOOL,
-    TRAIN_TOOL,
-    WEATHER_TOOL,
-    create_appointment,
-    get_calendar_day,
-    get_train_connections,
-    get_weather,
-)
+from agent.tools import TOOL_DESCRIPTIONS, is_irreversible, run_tool
 
 SYSTEM_PROMPT = (
     "You are a day and travel planner. You can look up appointments, the weather and train connections, "
@@ -151,43 +142,6 @@ def make_final_report(done: list) -> str:
     return "\n".join(["Report: the agent did the following:"] + describe_done(done))
 
 
-def calendar(args: dict, config: Config) -> dict:
-    return get_calendar_day(config.data_base_url, args.get("date", ""))
-
-
-def weather(args: dict, config: Config) -> dict:
-    return get_weather(config.data_base_url, args.get("city", ""), args.get("date", ""))
-
-
-def trains(args: dict, config: Config) -> dict:
-    return get_train_connections(config.data_base_url, args.get("from_city", ""),
-                                 args.get("to_city", ""), args.get("date", ""))
-
-
-def new_appointment(args: dict, config: Config) -> dict:
-    return create_appointment(args.get("date", ""), args.get("start", ""), args.get("end", ""),
-                              args.get("title", ""), args.get("location", ""))
-
-
-# All tools the agent offers: name -> (description for the model, function that runs it).
-# A new tool needs only one more entry here.
-TOOLS = {
-    "get_calendar_day": (CALENDAR_TOOL, calendar),
-    "get_weather": (WEATHER_TOOL, weather),
-    "get_train_connections": (TRAIN_TOOL, trains),
-    "create_appointment": (CREATE_APPOINTMENT_TOOL, new_appointment),
-}
-TOOL_DESCRIPTIONS = [description for description, _ in TOOLS.values()]
-
-# The only place that says which tools change something that cannot be taken back.
-# The approval step looks at these tools only; all others always run without asking.
-IRREVERSIBLE_TOOLS = {"create_appointment"}
-
-
-def is_irreversible(name: str) -> bool:
-    return name in IRREVERSIBLE_TOOLS
-
-
 def parse_args(raw: str) -> tuple[dict, str | None]:
     """Read the arguments the model wrote. Returns (args, None) or ({}, what is wrong with them)."""
     try:
@@ -197,18 +151,6 @@ def parse_args(raw: str) -> tuple[dict, str | None]:
     if not isinstance(args, dict):
         return {}, f"The arguments must be a JSON object, not {raw!r}"
     return args, None
-
-
-def run_tool(name: str, args: dict, config: Config) -> dict:
-    """Execute the tool the model asked for. Bad requests come back as a result, not a crash."""
-    if name not in TOOLS:
-        return {"ok": False, "error": f"Unknown tool '{name}'."}
-    _, function = TOOLS[name]
-    try:
-        return function(args, config)
-    except Exception as error:
-        # A crash inside one tool ends only this step, not the whole run
-        return {"ok": False, "error": f"Tool '{name}' failed: {error!r}"}
 
 
 def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:

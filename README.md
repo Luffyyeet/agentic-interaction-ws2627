@@ -135,7 +135,7 @@ On a rate limit (HTTP 429) the agent waits as long as the server asks and tries 
 the same system prompt, the same tools and the same model. The condition is not part of the system prompt, so the model
 never learns which condition it runs in.
 
-**Irreversible tools** are defined in one place, `IRREVERSIBLE_TOOLS` in `agent/agent.py` (currently only
+**Irreversible tools** are defined in one place, `IRREVERSIBLE_TOOLS` in `agent/tools/__init__.py` (currently only
 `create_appointment`). The approval step decides on these tools only; all other tools always run without asking.
 
 | | `preview` | `direct` |
@@ -268,7 +268,13 @@ agent/
   __main__.py   entry point: a question or --trigger, prints the answer or the reason, decides the exit code
   agent.py      agent loop: model → tools → model … until an answer or the step limit;
                 irreversible tools, plan, approval and report
-  tools.py      calendar, weather, train and appointment tools with their descriptions for the model
+  tools/        one file per tool: the function, its description for the model and run()
+    __init__.py      all tools (TOOLS), IRREVERSIBLE_TOOLS, run_tool
+    common.py        checks of dates, cities and times, fetching from the data service
+    calendar_day.py  get_calendar_day
+    weather.py       get_weather
+    trains.py        get_train_connections
+    appointments.py  create_appointment
   context.py    reads context.json: current time (NOW wins), quiet hours, home city, signals
   trigger.py    the trigger rule (quiet hours, signals), the task built from a signal, the decision in the log
   config.py     loads .env, environment variables take precedence, MAX_STEPS, CONDITION, AUTO_APPROVE, NOW
