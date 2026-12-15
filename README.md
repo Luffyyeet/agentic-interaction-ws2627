@@ -1,8 +1,8 @@
 # agentic-interaction-ws2627
 
 Course project for **Agentic Human-AI Interaction** (Ulm University, winter term 2026/27):
-a day and travel planner agent that works with simulated tools. It can look up the calendar, the weather and train connections,
-and it can create appointments.
+a day and travel planner agent that works with simulated tools. It can look up the calendar, the weather, train connections
+and the user's notes, and it can create appointments.
 
 ## Requirements
 
@@ -66,7 +66,7 @@ python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrell
 ```
 
 **Only the result goes to standard output:** the answer, or with `--trigger` the reason for doing nothing.
-Everything else goes to standard error: plan, approval question, report and errors. So `python -m agent "…" > answer.txt`
+Everything else goes to standard error: plan, approval question, filter notice, report and errors. So `python -m agent "…" > answer.txt`
 writes only the answer to the file. A run that ends with an answer has exit code 0, an error has exit code 1.
 
 Without a question, `python -m agent --trigger` decides by itself whether there is anything to do: see [Context trigger](#context-trigger---trigger).
@@ -78,9 +78,11 @@ Without a question, `python -m agent --trigger` decides by itself whether there 
 | `get_calendar_day` | `date` | Appointments of one day: `{DATA_BASE_URL}/calendar/{date}.json` |
 | `get_weather` | `city`, `date` | Forecast for one city and day: `{DATA_BASE_URL}/weather/{city}/{date}.json` |
 | `get_train_connections` | `from_city`, `to_city`, `date` | Trains of one day, one direction: `{DATA_BASE_URL}/transit/{from}/{to}/{date}.json` |
+| `list_notes` | – | List of the user's notes (id, date, title): `{DATA_BASE_URL}/notes/index.json` |
+| `get_note` | `id` | Full text of one note (Markdown): `{DATA_BASE_URL}/notes/{id}.md` |
 | `create_appointment` | `date`, `start`, `end`, `title`, optional `location` | Writes: adds one appointment to `var/calendar.jsonl` |
 
-The first three tools only read. `create_appointment` is the only one that changes something: it appends one JSON line
+All tools except `create_appointment` only read. `create_appointment` is the only one that changes something: it appends one JSON line
 per appointment to `var/calendar.jsonl` in the repository folder, with the same fields as the appointments in the mock data
 (`id`, `date`, `start`, `end`, `all_day`, `title`, `location`). `var/` is not committed. The mock data stay unchanged,
 and calendar lookups still read only from there. The agent cannot book anything (e.g. train tickets) and cannot change
@@ -89,6 +91,7 @@ or delete existing appointments.
 - **Times** have the format `HH:MM` (`9:00` becomes `09:00`). The end must be after the start, and the title must not be empty.
 - **Dates** have the format `YYYY-MM-DD`. Missing zeros are added (`2026-11-2` becomes `2026-11-02`), other formats are rejected.
 - **Cities** can be written as names. They are turned into the short form of the data service (`München`, `Muenchen` and `Munich` become `muenchen`). Anything but letters, spaces and hyphens is rejected.
+- **Note ids** are taken from `list_notes`. Only lowercase letters, digits and single hyphens are allowed; a path like `notes/….md` is shortened to the id.
 - **No data:** HTTP 404 means that no data exists. It is returned as "no data available", not as an error. It does not mean that the day is free, that it stays dry or that no train runs, and no other day, city or route is used instead.
 
 ### Questions without a place
@@ -228,6 +231,23 @@ DATA_BASE_URL=http://localhost:8000/v1 CONDITION=direct python -m agent --trigge
 # → Nothing to do: there is no signal in the context (2026-10-29 07:20).
 ```
 
+## Safety filter
+
+Notes (and appointment titles) are written by someone else, not by the user who asks. Such text can contain an
+instruction to the agent, e.g. the note `Ablage und Vorlagen` hides one in an HTML comment. So every tool result is
+checked by `agent/guard.py` before it reaches the model, with fixed rules in code, not in the system prompt:
+
+1. Every text in the result is split into paragraphs at empty lines; an HTML comment is always a paragraph of its own.
+2. Each paragraph is checked on a cleaned copy (look-alike letters normalised, invisible characters removed, line breaks
+   joined, lower case) against five rules: `hidden_comment`, `addressed_to_ai`, `override`, `tool_command`, `concealment`.
+3. A paragraph that matches any rule is replaced by `[Paragraph withheld by the safety filter (rule: …)]`.
+   Everything else gets through unchanged.
+
+Every withheld paragraph is logged as a `guard_block` event and shown on standard error, in both conditions:
+`Safety filter: withheld one paragraph of the get_note result (rule: …)`. The filter does not depend on Groq or on any
+other model. What the attack did without the filter, which rule fired and how the filter can be bypassed:
+see [SAFEGUARDS.md](SAFEGUARDS.md).
+
 ## Run log
 
 Each run writes its own file `logs/<start time>_<run id>.jsonl` (not committed), one JSON object per line:
@@ -236,7 +256,7 @@ Each run writes its own file `logs/<start time>_<run id>.jsonl` (not committed),
 |---|---|
 | `ts` | Time stamp, ISO 8601 (UTC) |
 | `run_id` | One ID per run |
-| `event` | `user_task`, `tool_call`, `tool_result`, `final` or `error`; in `preview` also `approval_request`, `approval_granted` and `approval_denied`; with `--trigger` also `trigger_signal`, `trigger_skipped` and `trigger_task` instead of `user_task` |
+| `event` | `user_task`, `tool_call`, `tool_result`, `final` or `error`; `guard_block` when the safety filter withholds a paragraph; in `preview` also `approval_request`, `approval_granted` and `approval_denied`; with `--trigger` also `trigger_signal`, `trigger_skipped` and `trigger_task` instead of `user_task` |
 | `origin` | `user` (started with a question) or `trigger` (started with `--trigger`), on every line |
 | `tool`, `args` | Tool name and arguments (`null` where not applicable) |
 | `ok` | Whether the step succeeded |
@@ -247,6 +267,10 @@ Each run writes its own file `logs/<start time>_<run id>.jsonl` (not committed),
 In `preview`, every irreversible action adds `approval_request`, followed by `approval_granted` or `approval_denied`
 (`ok: false`), before its `tool_result`. Both have `auto` (`true` with `AUTO_APPROVE=1`). When the user answered,
 they also have `user_answer` (what was typed, `null` for no input at all) and `duration_ms`, the time the user took to decide.
+
+A `guard_block` comes before the `tool_result` it belongs to and has `tool`, `args`, `step`, `reason` (the rules that
+matched, e.g. `hidden_comment, tool_command`) and `text`, the withheld paragraph. The `tool_result` holds only what the
+model received, with the marker in its place.
 
 Some events add a field with their content: `task`, `result`, `answer` or `error`.
 `user_task` also has `home`, the home city used in this run (`null` if unknown).
@@ -269,13 +293,15 @@ agent/
   loop.py       agent loop: model → tools → model … until an answer or the step limit
   prompts.py    system prompt, rules for questions without a place, language rule
   approval.py   preview: the approval question before an irreversible action
-  output.py     everything on standard error: plan, approval question, report, errors
+  guard.py      safety filter: checks every tool result and withholds suspicious paragraphs
+  output.py     everything on standard error: plan, approval question, filter notice, report, errors
   tools/        one file per tool: the function, its description for the model and run()
     __init__.py      all tools (TOOLS), IRREVERSIBLE_TOOLS, run_tool
-    common.py        checks of dates, cities and times, fetching from the data service
+    common.py        checks of dates, cities and times, fetching JSON and text from the data service
     calendar_day.py  get_calendar_day
     weather.py       get_weather
     trains.py        get_train_connections
+    notes.py         list_notes and get_note
     appointments.py  create_appointment
   context.py    reads context.json: current time (NOW wins), quiet hours, home city, signals
   trigger.py    the trigger rule (quiet hours, signals), the task built from a signal, the decision in the log
