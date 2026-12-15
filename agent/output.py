@@ -33,6 +33,11 @@ def make_plan(calls: list, step: int) -> str:
     return "\n".join(lines)
 
 
+def make_guard_notice(name: str, rules: list[str]) -> str:
+    """Both conditions: the safety filter withheld a paragraph of a tool result (see guard.py)."""
+    return f"Safety filter: withheld one paragraph of the {name} result (rule: {', '.join(rules)})"
+
+
 def make_final_report(done: list) -> str:
     """direct: what the agent did, shown after the run. Built from the real tool results,
     so it stays true even if the model's answer claims something else."""

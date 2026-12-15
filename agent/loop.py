@@ -6,7 +6,7 @@ from openai import BadRequestError, OpenAI, OpenAIError
 from agent.approval import DENIED_RESULT, ask_approval
 from agent.config import Config
 from agent.guard import check_result
-from agent.output import make_final_report, make_plan, make_report, show
+from agent.output import make_final_report, make_guard_notice, make_plan, make_report, show
 from agent.prompts import make_system_prompt
 from agent.runlog import RunLog, elapsed_ms
 from agent.tools import TOOL_DESCRIPTIONS, is_irreversible, run_tool
@@ -118,6 +118,12 @@ def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:
             # Every result is checked before it reaches the conversation: suspicious paragraphs are replaced.
             # From here on only the checked result is used: in the log, the report and the conversation.
             result, blocks = check_result(result)
+            for block in blocks:
+                # One event per withheld paragraph. reason: the rules that matched.
+                # text: the paragraph itself, so the log shows what the model did not get to see.
+                log.write("guard_block", tool=name, args=args, step=step,
+                          reason=", ".join(block["rules"]), text=block["text"])
+                show(make_guard_notice(name, block["rules"]))
             log.write("tool_result", tool=name, args=args, ok=result["ok"],
                       duration_ms=elapsed_ms(start), step=step, result=result)
             done.append((name, args, result))
