@@ -5,6 +5,7 @@ from openai import BadRequestError, OpenAI, OpenAIError
 
 from agent.approval import DENIED_RESULT, ask_approval
 from agent.config import Config
+from agent.guard import check_result
 from agent.output import make_final_report, make_plan, make_report, show
 from agent.prompts import make_system_prompt
 from agent.runlog import RunLog, elapsed_ms
@@ -114,6 +115,9 @@ def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:
             else:
                 start = time.perf_counter()  # measured after the question, so waiting for the user does not count
                 result = run_tool(name, args, config)
+            # Every result is checked before it reaches the conversation: suspicious paragraphs are replaced.
+            # From here on only the checked result is used: in the log, the report and the conversation.
+            result, blocks = check_result(result)
             log.write("tool_result", tool=name, args=args, ok=result["ok"],
                       duration_ms=elapsed_ms(start), step=step, result=result)
             done.append((name, args, result))
