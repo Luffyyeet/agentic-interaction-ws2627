@@ -1,15 +1,17 @@
 """All tools of the agent. Each tool is one file with its function, its description for the model and run().
 
-A new tool needs its own file and one more entry in TOOLS.
+A new tool needs its own file and one more entry in TOOLS (notes.py holds two tools).
 """
 from agent.config import Config
-from agent.tools import appointments, calendar_day, trains, weather
+from agent.tools import appointments, calendar_day, notes, trains, weather
 
 # All tools the agent offers: name -> (description for the model, function that runs it)
 TOOLS = {
     "get_calendar_day": (calendar_day.DESCRIPTION, calendar_day.run),
     "get_weather": (weather.DESCRIPTION, weather.run),
     "get_train_connections": (trains.DESCRIPTION, trains.run),
+    "list_notes": (notes.LIST_DESCRIPTION, notes.run_list),
+    "get_note": (notes.GET_DESCRIPTION, notes.run_get),
     "create_appointment": (appointments.DESCRIPTION, appointments.run),
 }
 TOOL_DESCRIPTIONS = [description for description, _ in TOOLS.values()]

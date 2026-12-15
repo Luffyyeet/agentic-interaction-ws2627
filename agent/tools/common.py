@@ -69,5 +69,24 @@ def fetch_json(url: str, service: str) -> dict:
         return unexpected_format(service)
 
 
+def fetch_text(url: str, service: str) -> dict:
+    """GET one text file (e.g. a note in Markdown). Same three outcomes as fetch_json, with the text as data."""
+    try:
+        response = httpx.get(url, timeout=10)
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        return {"ok": False, "error": f"{service} not reachable: {error}"}
+
+    if response.status_code == 404:
+        return {"ok": True, "data": None}
+    if response.status_code != 200:
+        return {"ok": False, "error": f"{service} answered with HTTP {response.status_code}."}
+
+    # Always read as UTF-8: the notes are German, and a wrong guess would garble ä, ö, ü
+    try:
+        return {"ok": True, "data": response.content.decode("utf-8")}
+    except UnicodeDecodeError:
+        return unexpected_format(service)
+
+
 def unexpected_format(service: str) -> dict:
     return {"ok": False, "error": f"{service} sent data in an unexpected format."}

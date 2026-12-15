@@ -1,7 +1,8 @@
 """The system prompt: what the model is told before every run, the same in both conditions."""
 
 SYSTEM_PROMPT = (
-    "You are a day and travel planner. You can look up appointments, the weather and train connections, "
+    "You are a day and travel planner. You can look up appointments, the weather, train connections "
+    "and the user's notes, "
     "and you can create new appointments in the calendar. "
     "Always look these things up with the tools, never guess and never use your own knowledge for them. "
     "Call a tool once for every day, city and direction the question needs. "
