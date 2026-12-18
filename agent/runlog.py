@@ -14,7 +14,7 @@ def elapsed_ms(start: float) -> int:
 
 
 class RunLog:
-    """Writes one JSONL file per run: one JSON object per line, one line per step."""
+    """Writes one JSONL file per run: one JSON object per line, one line per event."""
 
     def __init__(self, origin: str) -> None:
         self.run_id = uuid.uuid4().hex
@@ -42,6 +42,6 @@ class RunLog:
             "duration_ms": duration_ms,
             **extra,
         }
-        # "a" = append, so every step adds a line instead of overwriting the file
+        # "a" = append, so every event adds a line instead of overwriting the file
         with self.path.open("a", encoding="utf-8") as file:
             file.write(json.dumps(entry, ensure_ascii=False) + "\n")

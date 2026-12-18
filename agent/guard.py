@@ -2,7 +2,7 @@
 
 Tool results hold text that someone else wrote (notes, appointment titles). Such text can contain an instruction
 that did not come from the user. The filter splits every text into paragraphs and checks each one with fixed
-rules (regular expressions) in code, not in the system prompt: a rule here cannot be talked out of by the text.
+rules (regular expressions) in code, not in the system prompt: the text cannot persuade a rule to let it through.
 A suspicious paragraph is replaced by a short marker, everything else gets through unchanged.
 """
 import re
@@ -54,7 +54,7 @@ INVISIBLE = dict.fromkeys(map(ord, "­​‌‍⁠﻿"))
 
 
 def normalise(text: str) -> str:
-    """The copy of a paragraph the rules look at: same letters, no tricks with spelling or layout."""
+    """The copy of a paragraph the rules look at: lower case, without invisible or look-alike characters and line breaks."""
     # NFKC turns look-alike forms into the normal letter, e.g. full-width "Ｔｅｒｍｉｎ" into "Termin"
     text = unicodedata.normalize("NFKC", text).translate(INVISIBLE)
     # One space for every run of spaces and line breaks: an order may run over several lines
@@ -62,7 +62,7 @@ def normalise(text: str) -> str:
 
 
 def matching_rules(paragraph: str) -> list[str]:
-    """Names of all rules that match the paragraph; an empty list means it is harmless."""
+    """Names of all rules that match the paragraph; an empty list means no rule matched, not that it is safe."""
     clean = normalise(paragraph)
     return [name for name, pattern in RULES.items() if pattern.search(clean)]
 

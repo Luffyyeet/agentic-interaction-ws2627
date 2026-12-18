@@ -53,7 +53,7 @@ def main() -> int:
         # Read on every run, never cached. If it cannot be read, home stays unknown and the agent asks.
         context = load_context(config)
         if triggered:
-            # The rule is code: within quiet hours or without a signal the model is never asked
+            # The code decides, not the model: within quiet hours or without a signal the model is never asked
             decision = decide(context)
             log_decision(log, decision, context)
             if not decision.act:

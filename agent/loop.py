@@ -13,7 +13,7 @@ from agent.tools import TOOL_DESCRIPTIONS, is_irreversible, run_tool
 
 
 class AgentStopped(Exception):
-    """The run ended without a final answer: step limit reached or the model not usable."""
+    """The run ended without a final answer: step limit reached, empty answer or model not usable."""
 
     def __init__(self, reason: str, message: str, step: int, report: str) -> None:
         super().__init__(message)
@@ -75,7 +75,7 @@ def answer(question: str, config: Config, log: RunLog, home: str | None) -> str:
             # No tool request: this is the final answer, the run ends here
             text = reply.content or ""
             if not text.strip():
-                # No tool call and no text is not an answer: end as an error, not as a success.
+                # The reply has neither a tool call nor text: end as an error, not as a success.
                 # finish_reason tells why, e.g. "stop" (wrote nothing) or "length" (cut off).
                 finish_reason = response.choices[0].finish_reason
                 raise AgentStopped("empty_answer",

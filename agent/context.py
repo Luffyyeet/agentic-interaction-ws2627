@@ -47,7 +47,7 @@ def load_context(config: Config) -> Context:
         signals = data.get("signals")
         context.signals = [s for s in signals if isinstance(s, dict)] if isinstance(signals, list) else []
 
-    # Set NOW replaces the time from the file, also when the file could not be read
+    # If NOW is set, it replaces the time from the file, also when the file could not be read
     if config.now is not None:
         context.now = config.now
         context.now_source = "NOW"

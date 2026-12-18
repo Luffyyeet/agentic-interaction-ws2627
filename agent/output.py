@@ -7,7 +7,7 @@ from agent.tools import is_irreversible
 
 
 def show(text: str) -> None:
-    """Print to standard error. Used for plan, question, report and errors."""
+    """Print to standard error. Used for plan, question, filter notice, report and errors."""
     print(text, file=sys.stderr, flush=True)
 
 

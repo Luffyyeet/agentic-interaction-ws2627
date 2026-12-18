@@ -4,7 +4,7 @@ from datetime import datetime
 from agent.context import Context
 from agent.runlog import RunLog
 
-# Not acting for these reasons is a failure (exit 1); for all others it is the right outcome (exit 0)
+# Doing nothing for one of these reasons is an error (exit 1); for any other reason it is the right outcome (exit 0)
 FAILURE_REASONS = {"context_unavailable", "time_unknown", "quiet_hours_unknown"}
 
 
@@ -38,7 +38,10 @@ def in_quiet_hours(now: datetime, start: str, end: str) -> bool:
 
 
 def usable_signals(signals: list[dict]) -> list[dict]:
-    """Only signals with a text say what to do; the model gets this text as the core of its task."""
+    """Keep only signals that have a text in "note".
+
+    That text becomes the model's task, so a signal without it is useless.
+    """
     return [s for s in signals if isinstance(s.get("note"), str) and s["note"].strip()]
 
 
