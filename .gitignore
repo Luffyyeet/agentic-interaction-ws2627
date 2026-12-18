@@ -18,4 +18,4 @@ __pycache__/
 var/
 
 # Personal list of test commands
-prompts.md
+prompt_tests.md
